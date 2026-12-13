@@ -1,0 +1,22 @@
+# Build the flash images with the GNU RISC-V toolchain.
+#   make          hello_flash.hex (hello world) and traps_flash.hex (the trap test)
+# Set CROSS for another toolchain prefix.
+CROSS   ?= riscv64-unknown-elf-
+CC       = $(CROSS)gcc -march=rv32i_zicsr -mabi=ilp32
+OBJCOPY  = $(CROSS)objcopy
+OBJDUMP  = $(CROSS)objdump
+
+all: hello_flash.hex traps_flash.hex
+
+%.elf: %.S link.ld
+	$(CC) -nostdlib -T link.ld -o $@ $<
+%.bin: %.elf
+	$(OBJCOPY) -O binary $< $@
+%_flash.hex: %.bin
+	python3 ../tools/mk_flash.py $< $@
+%.lst: %.elf
+	$(OBJDUMP) -d $< > $@
+
+clean:
+	rm -f *.elf *.bin *_flash.hex *.lst
+.PHONY: all clean

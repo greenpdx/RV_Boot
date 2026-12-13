@@ -1,0 +1,7 @@
+build/
+firmware/*.elf
+firmware/*.bin
+firmware/*.lst
+firmware/*_flash.hex
+flow/runs/
+*.vcd

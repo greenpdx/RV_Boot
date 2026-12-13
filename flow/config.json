@@ -1,0 +1,153 @@
+{
+  "DESIGN_NAME": "RV_CHIP",
+  "VERILOG_FILES": [
+    "dir::../rtl/RV_CHIP.v",
+    "dir::../rtl/RV_SOC.v",
+    "dir::../rtl/RV_SPI_LOADER.v",
+    "dir::../rtl/RV_BUS_ARB.v",
+    "dir::../rtl/RV_BUS.v",
+    "dir::../rtl/RV_CRC16_BYTE.v",
+    "dir::../rtl/RV_DMA_FLASH.v",
+    "dir::../rtl/RV_DMA_CH.v",
+    "dir::../rtl/RV_DMA.v",
+    "dir::../rtl/RV_SRAM.v",
+    "dir::../rtl/RV_TIMER.v",
+    "dir::../rtl/RV_WDT.v",
+    "dir::../rtl/RV_IRQ_CTRL.v",
+    "dir::../rtl/RV_IO_DECODE.v",
+    "dir::../rtl/RV_GPIO.v",
+    "dir::../rtl/RV_UART.v",
+    "dir::../rtl/RV_SPI.v",
+    "dir::../rtl/RVDB_JTAG_TAP.v",
+    "dir::../rtl/RVDB_DTM.v",
+    "dir::../rtl/RVDB_DEBUG_MODULE.v",
+    "dir::../rtl/RVP_CORE.v",
+    "dir::../rtl/RVP_FETCH.v",
+    "dir::../rtl/RVP_DECODE.v",
+    "dir::../rtl/RVP_EXEC.v",
+    "dir::../rtl/RVP_MEM.v",
+    "dir::../rtl/RVP_HAZARD.v",
+    "dir::../rtl/RV_DECODE.v",
+    "dir::../rtl/RV_REGFILE.v",
+    "dir::../rtl/RV_CLK_GATE.v",
+    "dir::../rtl/RV_LATCH32.v",
+    "dir::../rtl/RV_EXEC.v",
+    "dir::../rtl/RV_ALU.v",
+    "dir::../rtl/RV_IMUL.v",
+    "dir::../rtl/RV_XICRC.v",
+    "dir::../rtl/RV_MEM.v",
+    "dir::../rtl/RV_CSR_FILE.v",
+    "dir::../rtl/RV_TRAP.v",
+    "dir::../rtl/RVDB_CSR.v"
+  ],
+  "CLOCK_PORT": "i_Clk",
+  "CLOCK_PERIOD": 5,
+  "FP_SIZING": "absolute",
+  "DIE_AREA": [
+    0,
+    0,
+    109.944,
+    67.176
+  ],
+  "PL_TARGET_DENSITY_PCT": 55,
+  "FP_MACRO_HORIZONTAL_HALO": 1.5,
+  "FP_MACRO_VERTICAL_HALO": 1.5,
+  "MACROS": {
+    "sub10_7nm_sram_1rw1r_512x32n": {
+      "gds": [
+        "pdk_dir::libs.ref/sub10_7nm_sram/gds/sub10_7nm_sram_1rw1r_512x32n.gds"
+      ],
+      "lef": [
+        "pdk_dir::libs.ref/sub10_7nm_sram/lef/sub10_7nm_sram_1rw1r_512x32n.lef"
+      ],
+      "lib": {
+        "*_tt_0p65v_25c": [
+          "pdk_dir::libs.ref/sub10_7nm_sram/lib/sub10_7nm_sram_1rw1r_512x32n__tt_0p65v_25c.lib"
+        ],
+        "*_ss_0p585v_100c": [
+          "pdk_dir::libs.ref/sub10_7nm_sram/lib/sub10_7nm_sram_1rw1r_512x32n__ss_0p585v_100c.lib"
+        ],
+        "*_ff_0p715v_n40c": [
+          "pdk_dir::libs.ref/sub10_7nm_sram/lib/sub10_7nm_sram_1rw1r_512x32n__ff_0p715v_n40c.lib"
+        ]
+      },
+      "vh": [
+        "dir::sub10_7nm_sram_1rw1r_512x32n_bb.vh"
+      ],
+      "instances": {
+        "u_soc.u_code.u_m": {
+          "location": [
+            8.64,
+            6.48
+          ],
+          "orientation": "FN"
+        },
+        "u_soc.u_data.u_m": {
+          "location": [
+            85.968,
+            6.48
+          ],
+          "orientation": "N"
+        }
+      }
+    }
+  },
+  "VDD_NETS": [
+    "VDD"
+  ],
+  "GND_NETS": [
+    "VSS"
+  ],
+  "PDN_MACRO_CONNECTIONS": [
+    "u_soc.u_code.u_m VDD VSS VDD VSS",
+    "u_soc.u_data.u_m VDD VSS VDD VSS"
+  ],
+  "PDN_HORIZONTAL_HALO": 1.5,
+  "PDN_VERTICAL_HALO": 1.5,
+  "PDN_CFG": "dir::pdn.cfg",
+  "PNR_SDC_FILE": "dir::pnr.sdc",
+  "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
+  "IO_PIN_ORDER_CFG": "dir::pins.cfg",
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "CTS_MACRO_CLUSTERING_SIZE": 1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.005,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.005,
+  "SYNTH_HIERARCHY_MODE": "deferred_flatten",
+  "RUN_POST_CTS_RESIZER_TIMING": true,
+  "GRT_ALLOW_CONGESTION": true,
+  "GRT_OVERFLOW_ITERS": 15,
+  "ROUTING_CORES": 16,
+  "RUN_POST_GPL_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 60,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 60,
+  "CTS_CLK_BUFFERS": [
+    "CLKBUF_X4",
+    "BUF_X8"
+  ],
+  "CTS_ROOT_BUFFER": "BUF_X8",
+  "meta": {
+    "version": 2,
+    "flow": "Classic",
+    "substituting_steps": {
+      "Magic.StreamOut": null,
+      "KLayout.XOR": null,
+      "Checker.XOR": null,
+      "Magic.WriteLEF": null,
+      "Odb.CheckDesignAntennaProperties": null,
+      "Magic.DRC": null,
+      "Checker.MagicDRC": null,
+      "KLayout.DRC": null,
+      "Checker.KLayoutDRC": null,
+      "OpenROAD.IRDropReport": null,
+      "Verilator.Lint": null,
+      "Checker.LintTimingConstructs": null,
+      "Checker.LintErrors": null,
+      "Checker.LintWarnings": null,
+      "Checker.YosysSynthChecks": null,
+      "Checker.NetlistAssignStatements": null,
+      "Checker.PowerGridViolations": null,
+      "+OpenROAD.CTS": "PTM7.RemoveCTSDelayBuffers"
+    }
+  }
+}
