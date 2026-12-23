@@ -43,6 +43,7 @@ module RV_BUS_ARB (
     input         i_C_Write,
     input         i_C_Access_W,
     input         i_C_Access_X,
+    input         i_C_Atomic,
     input         i_C_Load_Done,
     input         i_C_Lock,
     output        o_C_Ready,
@@ -70,6 +71,7 @@ module RV_BUS_ARB (
     output        o_Write,
     output        o_Access_W,
     output        o_Access_X,
+    output        o_Atomic,
     output        o_Load_Done,
     output        o_Dma_Own
 );
@@ -108,6 +110,8 @@ module RV_BUS_ARB (
     assign o_Write     = i_S_Active ? (w_S &  i_S_Write) : r_Dma_Own ? w_D_Wr : i_C_Write;
     assign o_Access_W  = i_S_Active ? (w_S &  i_S_Write) : r_Dma_Own ? w_D_Wr : i_C_Access_W;
     assign o_Access_X  = i_S_Active ? 1'b0 : r_Dma_Own ? 1'b0 : i_C_Access_X;
+    /* only the core has atomics: the DMA and the debugger never ask for one */
+    assign o_Atomic    = i_S_Active ? 1'b0 : r_Dma_Own ? 1'b0 : i_C_Atomic;
     assign o_Load_Done = i_S_Active ? (w_S & ~i_S_Write & i_Ready) :
                          r_Dma_Own  ? (w_D_Rd & i_Ready) : i_C_Load_Done;
 endmodule

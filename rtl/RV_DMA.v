@@ -88,8 +88,13 @@ module RV_DMA #(
 
     /* ---------- bus arbiter between the channels ---------- */
     reg  r_Bus_Own;                       /* 0 channel 0 first, 1 channel 1 first */
-    wire w_Pick = r_Bus_Own ? (c1_Breq ? 1'b1 : 1'b0) : (c0_Breq ? 1'b0 : 1'b1);
-    wire w_Req  = c0_Breq | c1_Breq;
+    /* The pick is made from what the channels want (w_Bus in RV_DMA_CH), not from their requests:
+       a request waits for the channel's window check, and the address on the bus would wait with
+       it. Only the picked channel's request goes out. A channel whose access the check denies is
+       picked for that one clock (no request; it goes to its error state) and the other waits. */
+    wire c0_Bwant, c1_Bwant;
+    wire w_Pick = r_Bus_Own ? (c1_Bwant ? 1'b1 : 1'b0) : (c0_Bwant ? 1'b0 : 1'b1);
+    wire w_Req  = w_Pick ? c1_Breq : c0_Breq;
     wire w_End  = i_M_Gnt && (i_M_Ready || i_M_Err);
     assign o_M_Req   = w_Req;
     assign o_M_Addr  = w_Pick ? c1_Baddr  : c0_Baddr;
@@ -155,7 +160,7 @@ module RV_DMA #(
     RV_DMA_CH #(.P_SPI_ADDR(P_SPI_ADDR), .P_DMA_BASE(P_DMA_BASE)) u_ch0 (
         .i_Clk(i_Clk), .i_Rst(i_Rst),
         .i_Reg_Write(i_Write & w_Ch0), .i_Reg_Idx(i_Addr[4:2]), .i_Reg_Wdata(i_Wdata), .o_Reg_Rdata(c0_Rdata),
-        .o_Bus_Req(c0_Breq), .o_Bus_Addr(c0_Baddr), .o_Bus_Write(c0_Bwr), .o_Bus_Wdata(c0_Bwdata), .o_Bus_BE(c0_BE),
+        .o_Bus_Req(c0_Breq), .o_Bus_Want(c0_Bwant), .o_Bus_Addr(c0_Baddr), .o_Bus_Write(c0_Bwr), .o_Bus_Wdata(c0_Bwdata), .o_Bus_BE(c0_BE),
         .i_Bus_Done(c0_Bdone), .i_Bus_Err(c0_Berr), .i_Bus_Rdata(i_M_Rdata),
         .o_F_Req(c0_Freq), .i_F_Gnt(f_Gnt0), .i_F_Busy(f_Busy), .i_F_Done(f_Done & f_Gnt0), .i_F_Rx(f_Rx),
         .o_F_Go(c0_Go), .o_F_Tx(c0_Tx), .o_F_Last(c0_Last), .o_F_Release(c0_Rel),
@@ -166,7 +171,7 @@ module RV_DMA #(
     RV_DMA_CH #(.P_SPI_ADDR(P_SPI_ADDR), .P_DMA_BASE(P_DMA_BASE)) u_ch1 (
         .i_Clk(i_Clk), .i_Rst(i_Rst),
         .i_Reg_Write(i_Write & w_Ch1), .i_Reg_Idx(i_Addr[4:2]), .i_Reg_Wdata(i_Wdata), .o_Reg_Rdata(c1_Rdata),
-        .o_Bus_Req(c1_Breq), .o_Bus_Addr(c1_Baddr), .o_Bus_Write(c1_Bwr), .o_Bus_Wdata(c1_Bwdata), .o_Bus_BE(c1_BE),
+        .o_Bus_Req(c1_Breq), .o_Bus_Want(c1_Bwant), .o_Bus_Addr(c1_Baddr), .o_Bus_Write(c1_Bwr), .o_Bus_Wdata(c1_Bwdata), .o_Bus_BE(c1_BE),
         .i_Bus_Done(c1_Bdone), .i_Bus_Err(c1_Berr), .i_Bus_Rdata(i_M_Rdata),
         .o_F_Req(c1_Freq), .i_F_Gnt(f_Gnt1), .i_F_Busy(f_Busy), .i_F_Done(f_Done & f_Gnt1), .i_F_Rx(f_Rx),
         .o_F_Go(c1_Go), .o_F_Tx(c1_Tx), .o_F_Last(c1_Last), .o_F_Release(c1_Rel),

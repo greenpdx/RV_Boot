@@ -104,6 +104,7 @@ module RV_SOC #(
     wire [31:0] c_Addr, c_Wdata;
     wire [3:0]  c_BE;
     wire        c_Write, c_Read, c_Access_W, c_Access_X, c_Load_Done, c_Lock, c_Ready, c_Error;
+    wire        c_Atomic, w_Atomic;                /* LR, SC, AMO: only the SRAM takes one */
     /* DMA master port */
     wire        d_Req, d_Write, d_Gnt;
     wire [31:0] d_Addr, d_Wdata;
@@ -183,6 +184,7 @@ module RV_SOC #(
         .o_Mem_Addr(c_Addr), .o_Mem_Write_Data(c_Wdata), .o_Byte_Enable(c_BE),
         .o_Mem_Write(c_Write), .o_Mem_Read(c_Read),
         .o_Access_W(c_Access_W), .o_Access_X(c_Access_X), .o_Load_Done(c_Load_Done), .o_Bus_Lock(c_Lock),
+        .o_Atomic(c_Atomic),
         .i_Dbg_Halt_Req(w_Halt_Req), .i_Dbg_Resume_Req(w_Resume_Req), .i_Dbg_Regno(w_Regno),
         .i_Dbg_Access(w_Reg_Acc), .i_Dbg_Write(w_Reg_Wr), .i_Dbg_Wdata(w_Reg_Wdata),
         .o_Dbg_Rdata(w_Reg_Rdata), .o_Dbg_Err(w_Reg_Err), .o_Halted(w_Halted),
@@ -193,6 +195,7 @@ module RV_SOC #(
         .i_Clk(i_Clk), .i_Rst(w_Rst),
         .i_C_Reset(w_Core_Reset), .i_C_Addr(c_Addr), .i_C_Wdata(c_Wdata), .i_C_BE(c_BE),
         .i_C_Read(c_Read), .i_C_Write(c_Write), .i_C_Access_W(c_Access_W), .i_C_Access_X(c_Access_X),
+        .i_C_Atomic(c_Atomic),
         .i_C_Load_Done(c_Load_Done), .i_C_Lock(c_Lock), .o_C_Ready(c_Ready), .o_C_Error(c_Error),
         .i_D_Req(d_Req), .i_D_Addr(d_Addr), .i_D_Wdata(d_Wdata), .i_D_BE(d_BE), .i_D_Write(d_Write),
         .o_D_Gnt(d_Gnt),
@@ -200,12 +203,13 @@ module RV_SOC #(
         .i_S_BE(w_SB_BE), .i_S_Write(w_SB_Write), .o_S_Ready(w_SB_Ready), .o_S_Error(w_SB_Error),
         .i_Ready(w_Ready), .i_Bus_Error(w_Bus_Error),
         .o_Addr(w_Addr), .o_Wdata(w_Wdata), .o_BE(w_BE), .o_Read(w_Read), .o_Write(w_Write),
-        .o_Access_W(w_Access_W), .o_Access_X(), .o_Load_Done(w_Load_Done), .o_Dma_Own(w_Dma_Own)
+        .o_Access_W(w_Access_W), .o_Access_X(), .o_Load_Done(w_Load_Done), .o_Dma_Own(w_Dma_Own),
+        .o_Atomic(w_Atomic)
     );
 
     RV_BUS #(.P_CODE_BYTES(c_CODE_BYTES), .P_DATA_BYTES(c_DATA_BYTES)) u_bus (
         .i_Clk(i_Clk), .i_Rst(w_Rst), .i_Addr(w_Addr), .i_Wdata(w_Wdata), .i_BE(w_BE),
-        .i_Read(w_Read), .i_Write(w_Write), .i_Access_W(w_Access_W),
+        .i_Read(w_Read), .i_Write(w_Write), .i_Access_W(w_Access_W), .i_Atomic(w_Atomic),
         .i_Code_Rdata(w_Code_Rdata), .i_Data_Rdata(w_Data_Rdata), .i_Timer_Rdata(w_Timer_Rdata),
         .i_IO_Rdata(w_IO_Rdata), .i_IO_Hit(w_IO_Hit),
         .i_Master_Dbg(w_Halted), .i_Master_Dma(w_Dma_Own & ~w_Halted),

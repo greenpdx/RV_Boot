@@ -123,6 +123,7 @@ module RVP_CORE #(
     output        o_Access_X,
     output        o_Load_Done,
     output        o_Bus_Lock,
+    output        o_Atomic,
     /* debugger, as RV_CORE (step 5) */
     input         i_Dbg_Halt_Req,
     input         i_Dbg_Resume_Req,
@@ -301,7 +302,8 @@ module RVP_CORE #(
         .i_Store_Data(w_MEM_Store_Data), .i_EX_Addr(w_EX_Addr), .i_Mem_Go(w_Mem_Go),
         .o_Mem_Addr(o_Mem_Addr), .o_Mem_Write_Data(o_Mem_Write_Data), .o_Byte_Enable(o_Byte_Enable),
         .o_Mem_Write(o_Mem_Write), .o_Mem_Read(o_Mem_Read), .o_Access_W(o_Access_W),
-        .o_Load_Done(o_Load_Done), .o_Bus_Lock(o_Bus_Lock), .i_Mem_Read_Data(i_Mem_Read_Data), .i_Mem_Ready(i_Mem_Ready),
+        .o_Load_Done(o_Load_Done), .o_Bus_Lock(o_Bus_Lock), .o_Atomic(o_Atomic),
+        .i_Mem_Read_Data(i_Mem_Read_Data), .i_Mem_Ready(i_Mem_Ready),
         .i_Hold(w_Hold), .i_No_Access(w_No_Access), .i_Trap(w_Stop),
         .i_CSR(w_MEM_CSR), .i_CSR_Rdata(w_CSR_Rdata),
         .o_Mem_Busy(w_Mem_Busy), .o_Code_Store(w_Code_Store),

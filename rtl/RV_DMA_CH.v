@@ -56,6 +56,7 @@ module RV_DMA_CH #(
     input  [31:0] i_Reg_Wdata,
     output reg [31:0] o_Reg_Rdata,
     output        o_Bus_Req,
+    output        o_Bus_Want,      // wants the bus this clock, before the window check
     output [31:0] o_Bus_Addr,
     output        o_Bus_Write,
     output [31:0] o_Bus_Wdata,
@@ -401,6 +402,7 @@ module RV_DMA_CH #(
     end
 
     assign o_Bus_Req   = w_Bus && !w_Deny;
+    assign o_Bus_Want  = w_Bus;
     assign o_Bus_Addr  = t_BAddr;
     assign o_Bus_Write = t_BWrite;
     assign o_Bus_Wdata = t_BWdata;

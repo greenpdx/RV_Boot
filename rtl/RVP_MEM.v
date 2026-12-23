@@ -47,6 +47,8 @@
 //        value op rs2 (the AMO ALU below, op from i_ALU_Op, as RV_ALU),
 //        then the AMO leaves MEM; rd = the MDR. Interrupts are only taken
 //        in the first MEM clock, so none comes between read and write.
+// o_Atomic is high for LR, SC and both steps of an AMO, so RV_BUS can refuse
+// one outside the SRAM, where no macro carries out a read modify write.
 // i_Res_Clear (a trap taken or MRET) ends the reservation, as on RV_CORE.
 // RV_MEM's address register is the EX/MEM address flop, so o_SC_Ok
 // looks at the SC in MEM. An SC that writes or an AMO write into the code
@@ -92,6 +94,7 @@ module RVP_MEM #(
     output            o_Access_W,
     output            o_Load_Done,
     output            o_Bus_Lock,
+    output            o_Atomic,
     input  [31:0]     i_Mem_Read_Data,
     input             i_Mem_Ready,
     /* to RVP_HAZARD */
@@ -216,6 +219,8 @@ module RVP_MEM #(
     assign o_Access_W  = w_Acc_W;
     assign o_Load_Done = w_Read & i_Mem_Ready;
     assign o_Bus_Lock  = w_Amo_Rd;
+    /* LR, SC and both steps of an AMO: the bus decides whether the region takes them */
+    assign o_Atomic    = i_Valid & (i_Amo | i_LR | i_SC);
     /* an AMO read holds the pipeline until its write. A trap ends the
        access whatever ready says, as on RV_CORE: a bus error can come in
        the first clock of a code SRAM read, before ready */
