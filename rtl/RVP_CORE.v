@@ -254,6 +254,12 @@ module RVP_CORE #(
         .o_EX_Illegal(w_EX_Illegal), .o_EX_Pred(w_EX_Pred)
     );
 
+    /* the debugger's register number decode, used by the register file
+       below; the rest of the debug logic is further down */
+    wire        w_Dbg_GPR = (i_Dbg_Regno[15:5] == 11'h080);
+    wire        w_Dbg_CSR = (i_Dbg_Regno[15:12] == 4'h0);
+    wire        w_Dbg_Wr  = o_Halted & i_Dbg_Access & i_Dbg_Write;
+
     /* register file: read in ID, written in WB. Only the ALU input of its
        write back select is used, every value comes through MEM/WB. */
     RV_REGFILE u_rf (
@@ -356,9 +362,6 @@ module RVP_CORE #(
     reg         r_Halted;
     assign      o_Halted = r_Halted;
 
-    wire        w_Dbg_GPR = (i_Dbg_Regno[15:5] == 11'h080);
-    wire        w_Dbg_CSR = (i_Dbg_Regno[15:12] == 4'h0);
-    wire        w_Dbg_Wr  = o_Halted & i_Dbg_Access & i_Dbg_Write;
     /* while halted the CSR file sees the debugger number all the time, so
        o_Dbg_Err is ready before the access. A read uses RS with source 0
        so read only CSRs read fine, a write uses RW. */

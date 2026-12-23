@@ -47,12 +47,12 @@ reg  [3:0]  c_Addr = 4'h0;
 reg  [31:0] c_Wdata = 32'h0;
 wire [31:0] c_Rdata;
 wire        c_TX;
+reg         c_Cts = 1'b1;
 RV_UART #(.P_DIV_RESET(16'd1), .P_CTRL_RESET(5'b01000)) dut_c (
     .i_Clk(i_Clk), .i_Rst(i_Rst), .i_Sel(c_Sel), .i_Addr(c_Addr), .i_Wdata(c_Wdata),
     .i_Byte_Enable(4'hF), .i_Write(c_Write), .i_Read(1'b0), .i_RX(1'b1), .i_CTS_N(c_Cts),
     .o_Rdata(c_Rdata), .o_TX(c_TX), .o_RTS_N(), .o_IRQ()
 );
-reg         c_Cts = 1'b1;
 reg  [7:0]  c_Got;
 task c_wr(input [3:0] a, input [31:0] d);
     begin
