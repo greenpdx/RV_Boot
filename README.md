@@ -120,6 +120,11 @@ input to output path under the 20% IO delay constraint), hold slack
 +0.003 ns, no setup or hold violation at any corner, routing DRC 0,
 LVS clean, 0 antenna violations, 117.8 k instances.
 
+`docs/layout/index.html` shows the result: the full die with pan and
+zoom, a module map with every placed cell colored by the block it
+belongs to (pipeline stages, register file, DMA, peripherals), and
+detail crops of the SRAM ports, core logic and pin ring.
+
 ## License
 
 Apache License 2.0, see `LICENSE`.

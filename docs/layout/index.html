@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RV_CHIP layout - RV_Boot on sub10 7 nm</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #ddd; }
+  header { padding: 12px 20px; background: #1b1b1b; border-bottom: 1px solid #333; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 4px 0; color: #aaa; }
+  .viewer { height: 70vh; overflow: hidden; cursor: grab; background: #000;
+            border-bottom: 1px solid #333; position: relative; }
+  .viewer img { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+  section { padding: 16px 20px; }
+  h2 { font-size: 15px; color: #ccc; margin: 20px 0 6px; }
+  section img { max-width: 100%; border: 1px solid #333; }
+  .hint { font-size: 13px; color: #777; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RV_CHIP &mdash; RV_Boot on the sub10 7 nm predictive PDK</h1>
+  <p>90 &times; 67 &micro;m die, 5 ns clock, 117.8k instances. Signoff: setup +2.81 ns,
+     hold +0.003 ns, 0 violations, DRC 0, LVS clean.</p>
+  <p class="hint">Scroll to zoom, drag to pan. Detail crops below.</p>
+</header>
+<div class="viewer" id="vp"><img id="die" src="full.png" alt="full die"></div>
+<section>
+  <h2>Module map: every placed cell colored by the block it belongs to</h2>
+  <img src="labeled.png" loading="lazy" alt="module map">
+  <h2>Code SRAM macro (left), port pins facing the core</h2>
+  <img src="code_sram.png" loading="lazy" alt="code SRAM">
+  <h2>Core logic detail (34 &times; 34 &micro;m near die center)</h2>
+  <img src="core_logic.png" loading="lazy" alt="core logic">
+  <h2>Bottom-left corner: pin ring, power rails, macro halo</h2>
+  <img src="pin_corner.png" loading="lazy" alt="pin corner">
+</section>
+<script>
+  const vp = document.getElementById('vp'), im = document.getElementById('die');
+  let s = 0.12, x = 0, y = 0, dragging = false, px = 0, py = 0;
+  im.onload = () => { s = vp.clientWidth / im.naturalWidth; x = 0;
+    y = (vp.clientHeight - im.naturalHeight * s) / 2; apply(); };
+  function apply() { im.style.transform = `translate(${x}px,${y}px) scale(${s})`; }
+  vp.addEventListener('wheel', e => { e.preventDefault();
+    const k = e.deltaY < 0 ? 1.25 : 0.8, r = vp.getBoundingClientRect(),
+          mx = e.clientX - r.left, my = e.clientY - r.top;
+    x = mx - (mx - x) * k; y = my - (my - y) * k; s *= k; apply(); }, { passive: false });
+  vp.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY;
+    vp.setPointerCapture(e.pointerId); vp.style.cursor = 'grabbing'; });
+  vp.addEventListener('pointermove', e => { if (!dragging) return;
+    x += e.clientX - px; y += e.clientY - py; px = e.clientX; py = e.clientY; apply(); });
+  vp.addEventListener('pointerup', () => { dragging = false; vp.style.cursor = 'grab'; });
+</script>
+</body>
+</html>
