@@ -44,10 +44,10 @@
   "DIE_AREA": [
     0,
     0,
-    89.964,
+    84.996,
     67.176
   ],
-  "PL_TARGET_DENSITY_PCT": 55,
+  "PL_TARGET_DENSITY_PCT": 48,
   "FP_MACRO_HORIZONTAL_HALO": 1.5,
   "FP_MACRO_VERTICAL_HALO": 1.5,
   "MACROS": {
@@ -82,7 +82,7 @@
         },
         "u_soc.u_data.u_m": {
           "location": [
-            71.388,
+            66.42,
             6.48
           ],
           "orientation": "N"
@@ -147,5 +147,7 @@
       "Checker.PowerGridViolations": null,
       "+OpenROAD.CTS": "PTM7.RemoveCTSDelayBuffers"
     }
-  }
+  },
+  "GRT_ADJUSTMENT": 0.35,
+  "DRT_OPT_ITERS": 64
 }
