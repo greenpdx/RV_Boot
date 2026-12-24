@@ -103,9 +103,9 @@ NOR flash from address 0.
 ## Layout flow
 
 `flow/config.json` is a LibreLane 3 configuration for the sub10 7 nm
-predictive PDK (greenpdx/7nm-pdk): a 110 x 67 um die at a 5 ns clock
-(200 MHz), with the code SRAM at the left and the data SRAM at the right,
-each mirrored so its read/write port faces the core. The PDK's
+predictive PDK (greenpdx/7nm-pdk): a 90 x 67 um die at a 5 ns clock
+(200 MHz), with the code SRAM at the left edge and the data SRAM at the
+right edge, each mirrored so its read/write port faces the core. The PDK's
 `PTM7.RemoveCTSDelayBuffers` step needs the PDK's plugin folder on
 PYTHONPATH. The 7 nm process is predictive: no fab makes it.
 
@@ -115,10 +115,10 @@ latch out of synthesis and has no timed clock gate, so the clock gated
 register file is for simulation only.
 
 Signed off at 5 ns over the three corners (ss 0.585 V 100 C, tt, ff):
-setup slack +2.85 ns (+3.65 ns between registers; the worst path is an
+setup slack +2.81 ns (+3.69 ns between registers; the worst path is an
 input to output path under the 20% IO delay constraint), hold slack
 +0.003 ns, no setup or hold violation at any corner, routing DRC 0,
-LVS clean, 0 antenna violations, 146.6 k instances.
+LVS clean, 0 antenna violations, 117.8 k instances.
 
 ## License
 

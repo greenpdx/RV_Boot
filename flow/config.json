@@ -44,7 +44,7 @@
   "DIE_AREA": [
     0,
     0,
-    109.944,
+    89.964,
     67.176
   ],
   "PL_TARGET_DENSITY_PCT": 55,
@@ -75,14 +75,14 @@
       "instances": {
         "u_soc.u_code.u_m": {
           "location": [
-            8.64,
+            3.24,
             6.48
           ],
           "orientation": "FN"
         },
         "u_soc.u_data.u_m": {
           "location": [
-            85.968,
+            71.388,
             6.48
           ],
           "orientation": "N"
