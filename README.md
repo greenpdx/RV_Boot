@@ -109,6 +109,17 @@ each mirrored so its read/write port faces the core. The PDK's
 `PTM7.RemoveCTSDelayBuffers` step needs the PDK's plugin folder on
 PYTHONPATH. The 7 nm process is predictive: no fab makes it.
 
+The layout uses `flow/RV_REGFILE.v`, a register file of plain enabled
+flip-flops, in place of `rtl/RV_REGFILE.v`: the sub10 library keeps its
+latch out of synthesis and has no timed clock gate, so the clock gated
+register file is for simulation only.
+
+Signed off at 5 ns over the three corners (ss 0.585 V 100 C, tt, ff):
+setup slack +2.85 ns (+3.65 ns between registers; the worst path is an
+input to output path under the 20% IO delay constraint), hold slack
++0.003 ns, no setup or hold violation at any corner, routing DRC 0,
+LVS clean, 0 antenna violations, 146.6 k instances.
+
 ## License
 
 Apache License 2.0, see `LICENSE`.
