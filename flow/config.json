@@ -45,9 +45,9 @@
     0,
     0,
     84.996,
-    67.176
+    63.504
   ],
-  "PL_TARGET_DENSITY_PCT": 48,
+  "PL_TARGET_DENSITY_PCT": 50,
   "FP_MACRO_HORIZONTAL_HALO": 1.5,
   "FP_MACRO_VERTICAL_HALO": 1.5,
   "MACROS": {
@@ -76,14 +76,14 @@
         "u_soc.u_code.u_m": {
           "location": [
             3.24,
-            6.48
+            3.24
           ],
           "orientation": "FN"
         },
         "u_soc.u_data.u_m": {
           "location": [
             66.42,
-            6.48
+            3.24
           ],
           "orientation": "N"
         }
@@ -109,7 +109,7 @@
   "RUN_POST_GRT_RESIZER_TIMING": true,
   "CTS_MACRO_CLUSTERING_SIZE": 1,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.005,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.005,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.008,
   "SYNTH_HIERARCHY_MODE": "deferred_flatten",
   "RUN_POST_CTS_RESIZER_TIMING": true,
   "GRT_ALLOW_CONGESTION": true,
@@ -117,8 +117,8 @@
   "ROUTING_CORES": 16,
   "RUN_POST_GPL_DESIGN_REPAIR": true,
   "RUN_POST_GRT_DESIGN_REPAIR": true,
-  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 60,
-  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 60,
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 100,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 100,
   "CTS_CLK_BUFFERS": [
     "CLKBUF_X4",
     "BUF_X8"
@@ -149,5 +149,17 @@
     }
   },
   "GRT_ADJUSTMENT": 0.35,
-  "DRT_OPT_ITERS": 64
+  "DRT_OPT_ITERS": 64,
+  "SYNTH_STRATEGY": "AREA 2",
+  "CTS_SINK_CLUSTERING_SIZE": 16,
+  "CTS_SINK_CLUSTERING_MAX_DIAMETER": 10,
+  "GRT_LAYER_ADJUSTMENTS": [
+    0.99,
+    0.1,
+    0.1,
+    0,
+    0,
+    0,
+    0
+  ]
 }

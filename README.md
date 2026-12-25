@@ -103,14 +103,20 @@ NOR flash from address 0.
 ## Layout flow
 
 `flow/config.json` is a LibreLane 3 configuration for the sub10 7 nm
-predictive PDK (greenpdx/7nm-pdk): an 85 x 67 um die at a 5 ns clock
+predictive PDK (greenpdx/7nm-pdk): an 85 x 63.5 um die at a 5 ns clock
 (200 MHz), with the code SRAM at the left edge and the data SRAM at the
 right edge, each mirrored so its read/write port faces the core. At
-this width the channel between the SRAMs needs congestion relief to
-route: the placement density target is 48 so cells spread over the
-whole channel, and the global router reserves 35% of its capacity
-estimate so congestion detours during global routing instead of
-reaching the detailed router. The PDK's
+this size the channel between the SRAMs needs congestion relief to
+route: synthesis runs its AREA 2 strategy for a smaller netlist, the
+placement density target is 50 so cells spread over the whole channel,
+the global router reserves 35% of its capacity estimate overall and a
+further 10% on M2 and M3 so congestion detours during global routing
+instead of reaching the detailed router, wire length repairs start at
+100 um instead of 60, and the clock tree uses larger sink clusters.
+Cutting the die below about 63 um fails in one spot: the wire and
+max-cap repair buffers for the nets that cross the channel all legalize
+into the same few rows at mid channel, and the detailed router cannot
+resolve the pileup. The PDK's
 `PTM7.RemoveCTSDelayBuffers` step needs the PDK's plugin folder on
 PYTHONPATH. The 7 nm process is predictive: no fab makes it.
 
@@ -120,10 +126,10 @@ latch out of synthesis and has no timed clock gate, so the clock gated
 register file is for simulation only.
 
 Signed off at 5 ns over the three corners (ss 0.585 V 100 C, tt, ff):
-setup slack +2.81 ns (+3.62 ns between registers; the worst path is an
+setup slack +2.81 ns (+3.71 ns between registers; the worst path is an
 input to output path under the 20% IO delay constraint), hold slack
-+0.002 ns, no setup or hold violation at any corner, routing DRC 0,
-LVS clean, 0 antenna violations, 110.4 k instances.
++0.003 ns, no setup or hold violation at any corner, routing DRC 0,
+LVS clean, 0 antenna violations, 98.4 k instances.
 
 `docs/layout/index.html` shows the result: the full die with pan and
 zoom, a module map with every placed cell colored by the block it
