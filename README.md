@@ -126,10 +126,14 @@ latch out of synthesis and has no timed clock gate, so the clock gated
 register file is for simulation only.
 
 Signed off at 5 ns over the three corners (ss 0.585 V 100 C, tt, ff):
-setup slack +2.81 ns (+3.71 ns between registers; the worst path is an
+setup slack +2.81 ns (+3.63 ns between registers; the worst path is an
 input to output path under the 20% IO delay constraint), hold slack
-+0.003 ns, no setup or hold violation at any corner, routing DRC 0,
-LVS clean, 0 antenna violations, 98.4 k instances.
++0.004 ns, no setup or hold violation at any corner, routing DRC 0
+(converged at the 32nd iteration), LVS clean, 0 antenna violations,
+99.5 k instances. This run includes the DMA's triggered SPI_MEM bursts
+(the sensor-clocked recorder) on the same die: about a thousand more
+instances than the v1.0.0 die, absorbed without giving up any area.
+The v1.0.0 tag marks the layout run before them.
 
 `docs/layout/index.html` shows the result: the full die with pan and
 zoom, a module map with every placed cell colored by the block it
