@@ -10,17 +10,25 @@
 //   0x00  CH0 SRC     source address
 //   0x04  CH0 DST     destination address
 //   0x08  CH0 LEN     [23:0] bytes, or sectors for ERASE
-//   0x0C  CH0 CTRL    [3:0] MODE  [4] CRC on  [5] IRQ on  [15:8] FILL
+//   0x0C  CH0 CTRL    [3:0] MODE  [4] CRC on  [5] IRQ on  [6] TRG
+//                     [7] BURST  [15:8] FILL  [23:16] CMD
 //                     [31] write 1 starts, reads as BUSY
 //   0x10  CH0 STATUS  [0] BUSY  [1] DONE  [2] ERROR  [7:4] error code,
 //                     write 1 to bit 1 or 2 clears it
 //   0x14  CH0 CRC     [15:0] CRC-16/CCITT-FALSE, set 0xFFFF before a start
 //   0x18  CH0 LEFT    [23:0] bytes (or sectors) left, read only
-//   0x20 to 0x38      CH1, the same seven registers
+//   0x1C  CH0 CNT     [15:0] bursts for BURST, reads bursts left
+//   0x20 to 0x3C      CH1, the same eight registers
 //   Every other offset reads 0, writes to it are ignored.
 // Modes  1 COPY  2 FLASH_RD  4 FLASH_PG  5 ERASE  6 MEM_SPI  7 SPI_MEM
 //        9 ZERO. Any other mode ends with error 4 and moves nothing.
-// See RV_DMA_CH for the modes and error codes.
+// See RV_DMA_CH for the modes, the bursts and the error codes.
+//
+// Bursts  BURST makes a SPI_MEM transfer CNT framed bursts: chip select
+//       (o_CS_Force high pulls the device's CS GPIO low), the CMD byte,
+//       LEN read bytes to DST, chip select off. With TRG each burst
+//       waits for a rising edge of i_Trig (a sensor's data-ready pin,
+//       synced here), so a sensor is sampled with no core work at all.
 //
 // Bus master  o_M_* asks for the system bus. The SoC gives i_M_Gnt for
 //       the clocks this block owns the bus. An access ends on a clock
@@ -70,11 +78,21 @@ module RV_DMA #(
     output        o_Flash_CS_N,
     output        o_Flash_MOSI,
     input         i_Spi_Busy,
+    input         i_Trig,          // burst trigger pin, synced here
+    output        o_CS_Force,      // a channel wants the device CS low
     output        o_IRQ
 );
     /* ---------- channel wires ---------- */
     wire        c0_Breq, c0_Bwr, c0_Freq, c0_Go, c0_Last, c0_Rel, c0_Sreq, c0_IRQ;
     wire        c1_Breq, c1_Bwr, c1_Freq, c1_Go, c1_Last, c1_Rel, c1_Sreq, c1_IRQ;
+    wire        c0_CS, c1_CS;
+
+    /* ---------- the trigger pin, two flip-flops ---------- */
+    reg  [1:0]  r_Trig_Sync;
+    always @(posedge i_Clk or posedge i_Rst) begin
+        if (i_Rst) r_Trig_Sync <= 2'b00;
+        else       r_Trig_Sync <= {r_Trig_Sync[0], i_Trig};
+    end
     wire [31:0] c0_Baddr, c0_Bwdata, c1_Baddr, c1_Bwdata, c0_Rdata, c1_Rdata;
     wire [3:0]  c0_BE, c1_BE;
     wire [7:0]  c0_Tx, c1_Tx;
@@ -165,6 +183,7 @@ module RV_DMA #(
         .o_F_Req(c0_Freq), .i_F_Gnt(f_Gnt0), .i_F_Busy(f_Busy), .i_F_Done(f_Done & f_Gnt0), .i_F_Rx(f_Rx),
         .o_F_Go(c0_Go), .o_F_Tx(c0_Tx), .o_F_Last(c0_Last), .o_F_Release(c0_Rel),
         .o_S_Req(c0_Sreq), .i_S_Gnt(s_Gnt0), .i_Spi_Busy(i_Spi_Busy),
+        .i_Trig_S(r_Trig_Sync[1]), .o_CS_Force(c0_CS),
         .o_IRQ(c0_IRQ)
     );
 
@@ -176,8 +195,10 @@ module RV_DMA #(
         .o_F_Req(c1_Freq), .i_F_Gnt(f_Gnt1), .i_F_Busy(f_Busy), .i_F_Done(f_Done & f_Gnt1), .i_F_Rx(f_Rx),
         .o_F_Go(c1_Go), .o_F_Tx(c1_Tx), .o_F_Last(c1_Last), .o_F_Release(c1_Rel),
         .o_S_Req(c1_Sreq), .i_S_Gnt(s_Gnt1), .i_Spi_Busy(i_Spi_Busy),
+        .i_Trig_S(r_Trig_Sync[1]), .o_CS_Force(c1_CS),
         .o_IRQ(c1_IRQ)
     );
 
-    assign o_IRQ = c0_IRQ | c1_IRQ;
+    assign o_CS_Force = c0_CS | c1_CS;
+    assign o_IRQ      = c0_IRQ | c1_IRQ;
 endmodule

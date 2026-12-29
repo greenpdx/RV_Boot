@@ -6,6 +6,8 @@
 // grant is random, so every access also waits and restarts.
 // Covers the idle state after reset, register read-back, each mode on
 // both channels (COPY, FLASH_RD, FLASH_PG, ERASE, MEM_SPI, SPI_MEM, ZERO),
+// SPI_MEM bursts (framed by CS force and a command byte, triggered and
+// back to back, CNT counting down, the burst start checks),
 // CRC on and off, the FILL byte, the flash program across page edges and
 // the erase with no flash protocol mistakes, the CS high time between
 // flash commands, both channels at once and in a queue for the flash,
@@ -28,6 +30,9 @@ wire [3:0]  m_BE;
 reg         g_En = 1'b1;
 reg  [31:0] wp = 32'h0;
 reg         spi_busy = 1'b0;
+reg         trig = 1'b0;
+wire        w_CS_F;
+integer     j;
 
 always #5 i_Clk = ~i_Clk;
 
@@ -99,7 +104,7 @@ RV_DMA #(.P_DIV(16'd1)) dut (
     .o_M_Req(m_Req), .o_M_Addr(m_Addr), .o_M_Write(m_Write), .o_M_Wdata(m_Wdata), .o_M_BE(m_BE),
     .i_M_Gnt(w_Gnt), .i_M_Ready(w_Rdy), .i_M_Err(w_Err), .i_M_Rdata(w_Rd),
     .i_Flash_MISO(f_MISO), .o_Flash_SCK(f_SCK), .o_Flash_CS_N(f_CS_N), .o_Flash_MOSI(f_MOSI),
-    .i_Spi_Busy(spi_busy), .o_IRQ(o_IRQ)
+    .i_Spi_Busy(spi_busy), .i_Trig(trig), .o_CS_Force(w_CS_F), .o_IRQ(o_IRQ)
 );
 
 RV_SPI_FLASH #(.P_BYTES(65536)) fl (.i_SCK(f_SCK), .i_CS_N(f_CS_N), .i_MOSI(f_MOSI), .o_MISO(f_MISO));
@@ -162,6 +167,14 @@ task reset_dut;
     end
 endtask
 
+task pulse_trig;
+    begin
+        @(negedge i_Clk); trig = 1;
+        repeat (4) @(posedge i_Clk);
+        @(negedge i_Clk); trig = 0;
+    end
+endtask
+
 /* everything idle, as after reset */
 task idle_chk;
     begin
@@ -196,12 +209,13 @@ initial begin
         wr(k * 32 + 0, 32'hA5A5_0003 + k);   rd(k * 32 + 0);  chk(rv == 32'hA5A5_0003 + k, "SRC read-back");
         wr(k * 32 + 4, 32'h5A5A_1001 + k);   rd(k * 32 + 4);  chk(rv == 32'h5A5A_1001 + k, "DST read-back");
         wr(k * 32 + 8, 32'hFF12_3456);       rd(k * 32 + 8);  chk(rv == 32'h0012_3456, "LEN read-back, 24 bits");
-        wr(k * 32 + 12, 32'h7FFF_FF7F);      rd(k * 32 + 12); chk(rv == 32'h0000_FF3F, "CTRL read-back, bit 6 gone");
+        wr(k * 32 + 12, 32'h7FFF_FF7F);      rd(k * 32 + 12); chk(rv == 32'h00FF_FF7F, "CTRL read-back, 24 bits");
         wr(k * 32 + 12, 32'h0000_3C25);      rd(k * 32 + 12); chk(rv == 32'h0000_3C25, "CTRL read-back 2");
         wr(k * 32 + 20, 32'hFFFF_1234);      rd(k * 32 + 20); chk(rv == 32'h0000_1234, "CRC read-back, 16 bits");
         wr(k * 32 + 24, 32'h0000_0077);      rd(k * 32 + 24); chk(rv == 32'h0, "LEFT read only");
         wr(k * 32 + 16, 32'hFFFF_FFFF);      rd(k * 32 + 16); chk(rv == 32'h0, "STATUS still idle");
-        wr(k * 32 + 28, 32'h1234_5678);      rd(k * 32 + 28); chk(rv == 32'h0, "offset 0x1C reads 0");
+        wr(k * 32 + 28, 32'h1234_5678);      rd(k * 32 + 28); chk(rv == 32'h0000_5678, "CNT read-back, 16 bits");
+        wr(k * 32 + 28, 32'h0);
     end
     rd(8'h00); chk(rv == 32'hA5A5_0003, "ch1 writes leave ch0 alone");
     for (k = 8'h40; k < 256; k = k + 4) begin
@@ -299,6 +313,58 @@ initial begin
     chk(rv == 32'h2 && txn == 3, "SPI in ch0 count");
     for (k = 0; k < 3; k = k + 1) chk(txlog[k] == 8'h3C, "fill byte 3C");
     chk(spi_viol == 0, "SPI never used while busy");
+
+    /* 8b. SPI_MEM bursts: framed by CS, a command byte first, triggered */
+    txn = 0;
+    wr(28, 32'd3);                        /* CNT, 3 bursts */
+    wr(0, 32'h0); wr(4, 32'h1_0C00); wr(8, 32'd5); wr(20, 32'hFFFF);
+    wr(12, 32'h80AB_FFF7);                /* start: BURST TRG IRQ CRC, CMD AB, FILL FF, SPI_MEM */
+    repeat (40) @(posedge i_Clk);
+    rd(16); chk(rv[0], "burst armed, busy");
+    chk(txn == 0 && w_CS_F === 1'b0, "armed: no SPI traffic, CS free");
+    for (t = 0; t < 3; t = t + 1) begin
+        pulse_trig;
+        wait (w_CS_F === 1'b1);
+        wait (w_CS_F === 1'b0);
+        rd(28); chk(rv == 2 - t, "bursts left counts down");
+    end
+    wait_ch(0); chk(rv == 32'h2, "burst transfer done");
+    #1 chk(o_IRQ, "IRQ on burst done");
+    wr(16, 32'h2); #1 chk(!o_IRQ, "burst IRQ cleared");
+    chk(txn == 18, "burst bytes, 3 of (1 + 5)");
+    tcrc = 16'hFFFF; j = 0;
+    for (k = 0; k < 18; k = k + 1) begin
+        if (k % 6 == 0) chk(txlog[k] == 8'hAB, "the command byte leads each burst");
+        else begin
+            chk(txlog[k] == 8'hFF, "burst fill byte");
+            b = 8'h30 + (k + 1) * 7; crc_b(b);
+            chk(mem[2048 + 768 + j / 4][8 * (j % 4) +: 8] == b, "burst stored byte");
+            j = j + 1;
+        end
+    end
+    rd(20); chk(rv[15:0] == tcrc, "burst CRC skips the command answers");
+    rd(4);  chk(rv == 32'h1_0C00 + 15, "DST moved across bursts");
+    rd(28); chk(rv == 32'h0, "CNT 0 when done");
+
+    /* 8c. untriggered bursts run back to back, channel 1 */
+    txn = 0;
+    wr(60, 32'd2);                        /* ch1 CNT */
+    wr(32, 32'h0); wr(36, 32'h1_0D01); wr(40, 32'd3); wr(52, 32'hFFFF);
+    wr(44, 32'h809C_5597);                /* start: BURST CRC, CMD 9C, FILL 55, SPI_MEM */
+    wait_ch(1); chk(rv == 32'h2 && txn == 8, "untriggered bursts done, 2 of (1 + 3)");
+    chk(txlog[0] == 8'h9C && txlog[4] == 8'h9C && txlog[1] == 8'h55, "untriggered frames");
+    for (k = 0; k < 6; k = k + 1)
+        chk(mem[2048 + 832 + (1 + k) / 4][8 * ((1 + k) % 4) +: 8] == ((8'h30 + (k + k / 3 + 2) * 7) & 8'hFF),
+            "untriggered stored byte");
+    chk(w_CS_F === 1'b0, "CS free after bursts");
+
+    /* 8d. burst start checks: not SPI_MEM, or CNT 0, is error 4 */
+    b0 = txn;
+    wr(28, 32'd2);
+    run(0, 32'h1_0000, 32'h0, 32'd4, 32'h86);  chk(rv[2] && rv[7:4] == 4, "burst with MEM_SPI");
+    wr(28, 32'd0);
+    run(0, 32'h0, 32'h1_0100, 32'd4, 32'h87);  chk(rv[2] && rv[7:4] == 4, "burst with CNT 0");
+    chk(txn == b0, "rejected bursts move nothing");
 
     /* 9. ZERO on both channels */
     mem[2048 + 63] = 32'h1; mem[2048 + 64] = 32'h2; mem[2048 + 66] = 32'h3; mem[2048 + 67] = 32'h4;

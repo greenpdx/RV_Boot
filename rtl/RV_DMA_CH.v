@@ -7,14 +7,15 @@
 //   0 SRC     source address, moves as the transfer runs
 //   1 DST     destination address, moves as the transfer runs
 //   2 LEN     [23:0] bytes, or sectors for ERASE
-//   3 CTRL    [3:0] MODE  [4] CRC on  [5] IRQ on  [15:8] FILL byte
+//   3 CTRL    [3:0] MODE  [4] CRC on  [5] IRQ on  [6] TRG  [7] BURST
+//             [15:8] FILL byte  [23:16] CMD byte
 //             [31] write 1 starts, reads as BUSY. Other bits read 0.
 //   4 STATUS  [0] BUSY  [1] DONE  [2] ERROR  [7:4] error code,
 //             write 1 to bit 1 or 2 clears it, a start clears both
 //   5 CRC     [15:0] CRC-16/CCITT-FALSE, set it (0xFFFF) before a start
 //   6 LEFT    [23:0] bytes (or sectors) left, read only
-//   7         reads 0
-// SRC, DST, LEN, CTRL and CRC writes are ignored while BUSY.
+//   7 CNT     [15:0] bursts, for BURST. Reads bursts left, 0 when done.
+// SRC, DST, LEN, CTRL, CRC and CNT writes are ignored while BUSY.
 //
 // Modes
 //   1 COPY      memory to memory, words. SRC, DST, LEN word aligned.
@@ -32,6 +33,20 @@
 //   error 4 and no bus or flash traffic.
 // The SPI chip select is a GPIO, software sets it before the start.
 // CRC on adds every byte moved (modes 2, 4, 6, 7) to CRC.
+//
+// Bursts (BURST, SPI_MEM only, any other mode with BURST is error 4,
+// and so is CNT 0)
+//   The transfer is CNT bursts. Each burst drives o_CS_Force high (the
+//   SoC pulls the device's chip select GPIO low with it), sends the CMD
+//   byte out the IO SPI with its answer dropped, moves LEN bytes to DST
+//   as SPI_MEM does (FILL out, read bytes to memory, CRC over the stored
+//   bytes only), then drops o_CS_Force. DST moves on across bursts, so
+//   CNT bursts of LEN land in one run at DST. With TRG each burst first
+//   waits for a rising edge of i_Trig_S (a sensor's data-ready): edges
+//   are latched while a burst runs, edges before the start are not.
+//   Without TRG the bursts run back to back, CS high for ~4 clocks
+//   between them. CNT counts down as the bursts end and reads 0 when the
+//   transfer is done; it is kept across errors for the record.
 //
 // Flash commands  READ 0x03, WREN 0x06, PP 0x02, SE 0x20, RDSR 0x05, each
 //   with a 24 bit address high byte first. Reads take the address from
@@ -76,17 +91,20 @@ module RV_DMA_CH #(
     output        o_S_Req,
     input         i_S_Gnt,
     input         i_Spi_Busy,
+    input         i_Trig_S,       // burst trigger, already on this clock
+    output        o_CS_Force,     // pull the device chip select low
     output        o_IRQ
 );
     localparam [3:0] M_COPY = 4'd1, M_FRD = 4'd2, M_FPG = 4'd4, M_ERASE = 4'd5,
                      M_MSPI = 4'd6, M_SPIM = 4'd7, M_ZERO = 4'd9;
 
-    /* 20 to 31 are no states */
+    /* 21 to 31 are no states */
     localparam [4:0] S_IDLE  = 5'd0,  S_START = 5'd1,  S_FREQ  = 5'd2,  S_FCMD  = 5'd3,
                      S_FDAT  = 5'd4,  S_WR    = 5'd5,  S_RD    = 5'd6,  S_FPB   = 5'd7,
                      S_WREN  = 5'd8,  S_POLLC = 5'd9,  S_POLLR = 5'd10, S_SREQ  = 5'd11,
                      S_SW    = 5'd12, S_SW1   = 5'd13, S_SWAIT = 5'd14, S_SRD   = 5'd15,
-                     S_WRB   = 5'd16, S_FIN   = 5'd17, S_ERR   = 5'd18, S_ZERO  = 5'd19;
+                     S_WRB   = 5'd16, S_FIN   = 5'd17, S_ERR   = 5'd18, S_ZERO  = 5'd19,
+                     S_TRIG  = 5'd20;
 
     reg [31:0] r_Src, r_Dst, r_Word;
     reg [23:0] r_Len, r_Left;
@@ -97,6 +115,12 @@ module RV_DMA_CH #(
     reg [4:0]  r_State;
     reg [1:0]  r_B;                 /* byte of the word, flash reads */
     reg [2:0]  r_Cmd_N;             /* command bytes still to send, 4 to 1 */
+    reg        r_Trg, r_Burst;      /* CTRL [6] and [7] */
+    reg [7:0]  r_Cmd;               /* the burst command byte */
+    reg [15:0] r_Cnt;               /* bursts left */
+    reg        r_CS;                /* chip select forced low */
+    reg        r_Hdr;               /* the next SPI byte is the command */
+    reg        r_Trig_D, r_Trig_P;  /* trigger last value, latched edge */
 
     wire w_Busy = (r_State != S_IDLE);
 
@@ -155,7 +179,8 @@ module RV_DMA_CH #(
             S_WR:   begin t_BAddr = r_Dst; t_BWrite = 1'b1; t_BWdata = r_Word; end
             S_ZERO: begin t_BAddr = r_Dst; t_BWrite = 1'b1; end
             S_SW:   begin t_BAddr = P_SPI_ADDR; t_BWrite = 1'b1; t_BBE = 4'b0001;
-                          t_BWdata = {24'h0, (r_Mode == M_MSPI) ? w_Src_Byte : r_Fill}; end
+                          t_BWdata = {24'h0, (r_Mode == M_MSPI) ? w_Src_Byte :
+                                             r_Hdr              ? r_Cmd      : r_Fill}; end
             S_SRD:  t_BAddr = P_SPI_ADDR;
             S_WRB:  begin t_BAddr = {r_Dst[31:2], 2'b00}; t_BWrite = 1'b1; t_BBE = w_Dst_BE;
                           t_BWdata = {r_Word[7:0], r_Word[7:0], r_Word[7:0], r_Word[7:0]}; end
@@ -197,7 +222,8 @@ module RV_DMA_CH #(
     wire w_Bad = !w_Mode_Ok || (r_Len == 24'd0) ||
                  ((r_Mode == M_COPY) && ((r_Src[1:0] != 2'd0) || (r_Dst[1:0] != 2'd0) || (r_Len[1:0] != 2'd0))) ||
                  ((r_Mode == M_FRD)  && ((r_Dst[1:0] != 2'd0) || (r_Len[1:0] != 2'd0))) ||
-                 ((r_Mode == M_ZERO) && ((r_Dst[1:0] != 2'd0) || (r_Len[1:0] != 2'd0)));
+                 ((r_Mode == M_ZERO) && ((r_Dst[1:0] != 2'd0) || (r_Len[1:0] != 2'd0))) ||
+                 (r_Burst && ((r_Mode != M_SPIM) || (r_Cnt == 16'd0)));
     wire w_Flash_Mode = (r_Mode == M_FRD) || (r_Mode == M_FPG) || (r_Mode == M_ERASE);
     wire w_Spi_Mode   = (r_Mode == M_MSPI) || (r_Mode == M_SPIM);
 
@@ -212,6 +238,8 @@ module RV_DMA_CH #(
             r_Wait <= 1'b0; r_FReq <= 1'b0; r_SReq <= 1'b0;
             r_Fill <= 8'hFF; r_Crc <= 16'hFFFF;
             r_State <= S_IDLE; r_B <= 2'd0; r_Cmd_N <= 3'd0;
+            r_Trg <= 1'b0; r_Burst <= 1'b0; r_Cmd <= 8'h0; r_Cnt <= 16'h0;
+            r_CS <= 1'b0; r_Hdr <= 1'b0; r_Trig_D <= 1'b0; r_Trig_P <= 1'b0;
         end
         else begin
             /* register writes */
@@ -224,9 +252,13 @@ module RV_DMA_CH #(
                         r_Mode   <= i_Reg_Wdata[3:0];
                         r_Crc_En <= i_Reg_Wdata[4];
                         r_Ie     <= i_Reg_Wdata[5];
+                        r_Trg    <= i_Reg_Wdata[6];
+                        r_Burst  <= i_Reg_Wdata[7];
                         r_Fill   <= i_Reg_Wdata[15:8];
+                        r_Cmd    <= i_Reg_Wdata[23:16];
                     end
                     3'd5: r_Crc <= i_Reg_Wdata[15:0];
+                    3'd7: r_Cnt <= i_Reg_Wdata[15:0];
                     default: ;
                 endcase
             end
@@ -240,6 +272,12 @@ module RV_DMA_CH #(
                 r_Err   <= 1'b0;
                 r_Code  <= 4'd0;
             end
+
+            /* watch the burst trigger, latch rising edges. A start clears
+               the latch, so only edges from the start on count. */
+            r_Trig_D <= i_Trig_S;
+            if (w_Start)               r_Trig_P <= 1'b0;
+            if (i_Trig_S && !r_Trig_D) r_Trig_P <= 1'b1;
 
             if (w_FGo)  r_Wait <= 1'b1;
             if (w_FEnd) r_Wait <= 1'b0;
@@ -345,7 +383,14 @@ module RV_DMA_CH #(
                     else if (r_Left == 24'd0)   r_State <= S_FIN;
                     else                        r_State <= S_WREN;
                 end
-                S_SREQ: if (i_S_Gnt) r_State <= (r_Mode == M_MSPI) ? S_RD : S_SW;
+                S_SREQ: if (i_S_Gnt) r_State <= (r_Mode == M_MSPI) ? S_RD :
+                                                r_Burst            ? S_TRIG : S_SW;
+                S_TRIG: if (!r_Trg || r_Trig_P) begin           /* a burst begins */
+                    r_Trig_P <= 1'b0;
+                    r_CS     <= 1'b1;
+                    r_Hdr    <= 1'b1;
+                    r_State  <= S_SW;
+                end
                 S_SW:   if (i_Bus_Done) r_State <= S_SW1;
                 S_SW1:  r_State <= S_SWAIT;                     /* RV_SPI raises BUSY */
                 S_SWAIT: if (!i_Spi_Busy) begin
@@ -353,6 +398,10 @@ module RV_DMA_CH #(
                         r_Src   <= r_Src + 32'd1;
                         r_Left  <= r_Left - 24'd1;
                         r_State <= (r_Left == 24'd1) ? S_FIN : S_RD;
+                    end
+                    else if (r_Hdr) begin                       /* the command's answer is dropped */
+                        r_Hdr   <= 1'b0;
+                        r_State <= S_SW;
                     end
                     else
                         r_State <= S_SRD;
@@ -364,17 +413,36 @@ module RV_DMA_CH #(
                 S_WRB: if (i_Bus_Done) begin
                     r_Dst   <= r_Dst + 32'd1;
                     r_Left  <= r_Left - 24'd1;
-                    r_State <= (r_Left == 24'd1) ? S_FIN : S_SW;
+                    if (r_Left != 24'd1)
+                        r_State <= S_SW;
+                    else if (!r_Burst)
+                        r_State <= S_FIN;
+                    else begin                                  /* a burst ends */
+                        r_CS <= 1'b0;
+                        if (r_Cnt == 16'd1) begin
+                            r_Cnt   <= 16'd0;
+                            r_State <= S_FIN;
+                        end
+                        else begin
+                            r_Cnt   <= r_Cnt - 16'd1;
+                            r_Left  <= r_Len;
+                            r_State <= S_TRIG;
+                        end
+                    end
                 end
                 S_FIN: begin
                     r_FReq  <= 1'b0;
                     r_SReq  <= 1'b0;
+                    r_CS    <= 1'b0;
+                    r_Hdr   <= 1'b0;
                     r_Done  <= 1'b1;
                     r_State <= S_IDLE;
                 end
                 S_ERR: begin
                     r_FReq  <= 1'b0;
                     r_SReq  <= 1'b0;
+                    r_CS    <= 1'b0;
+                    r_Hdr   <= 1'b0;
                     r_Err   <= 1'b1;
                     r_Code  <= r_Set_Code;
                     r_State <= S_IDLE;
@@ -393,10 +461,11 @@ module RV_DMA_CH #(
             3'd0: o_Reg_Rdata = r_Src;
             3'd1: o_Reg_Rdata = r_Dst;
             3'd2: o_Reg_Rdata = {8'h0, r_Len};
-            3'd3: o_Reg_Rdata = {w_Busy, 15'h0, r_Fill, 2'b00, r_Ie, r_Crc_En, r_Mode};
+            3'd3: o_Reg_Rdata = {w_Busy, 7'h0, r_Cmd, r_Fill, r_Burst, r_Trg, r_Ie, r_Crc_En, r_Mode};
             3'd4: o_Reg_Rdata = {24'h0, r_Code, 1'b0, r_Err, r_Done, w_Busy};
             3'd5: o_Reg_Rdata = {16'h0, r_Crc};
             3'd6: o_Reg_Rdata = {8'h0, r_Left};
+            3'd7: o_Reg_Rdata = {16'h0, r_Cnt};
             default: o_Reg_Rdata = 32'h0;
         endcase
     end
@@ -413,5 +482,6 @@ module RV_DMA_CH #(
     assign o_F_Last    = t_FLast;
     assign o_F_Release = r_FReq && ((r_State == S_FIN) || (r_State == S_ERR));
     assign o_S_Req     = r_SReq;
+    assign o_CS_Force  = r_CS;
     assign o_IRQ       = r_Ie && (r_Done || r_Err);
 endmodule

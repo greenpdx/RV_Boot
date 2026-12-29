@@ -62,13 +62,17 @@
 //   P_TIMER_DIV   200    mtime counts at 1 MHz
 //   P_FLASH_DIV   1      flash SCK at clock / 4, 50 MHz
 //   P_BOOT_DELAY  200000 clocks before the boot load, 1 ms
+//   P_DMA_TRIG_PIN 6     the GPIO input pin on the DMA burst trigger
+//   P_DMA_CS_PIN   5     the GPIO output a DMA burst forces low (its CS)
 
 module RV_SOC #(
-    parameter [15:0] P_UART_DIV   = 16'd1735,
-    parameter [15:0] P_SPI_DIV    = 16'd249,
-    parameter [15:0] P_TIMER_DIV  = 16'd200,
-    parameter [7:0]  P_FLASH_DIV  = 8'd1,
-    parameter [19:0] P_BOOT_DELAY = 20'd200000
+    parameter [15:0] P_UART_DIV     = 16'd1735,
+    parameter [15:0] P_SPI_DIV      = 16'd249,
+    parameter [15:0] P_TIMER_DIV    = 16'd200,
+    parameter [7:0]  P_FLASH_DIV    = 8'd1,
+    parameter [19:0] P_BOOT_DELAY   = 20'd200000,
+    parameter [3:0]  P_DMA_TRIG_PIN = 4'd6,    // GPIO in: the DMA burst trigger
+    parameter [3:0]  P_DMA_CS_PIN   = 4'd5     // GPIO out the DMA forces low in a burst
 ) (
     input         i_Clk,
     input         i_Rst,
@@ -146,7 +150,7 @@ module RV_SOC #(
     wire [31:0] w_Code_Addr, w_Code_Wdata;      // code SRAM port 0 request, from flip-flops in RV_BUS
     wire [3:0]  w_Code_BE;
     wire        w_Timer_Sel, w_IRQ_Sel, w_IO_Sel, w_IO_Hit;
-    wire        w_Sel_DMA, w_DMA_IRQ, w_SPI_Busy, w_Dma_Own;
+    wire        w_Sel_DMA, w_DMA_IRQ, w_SPI_Busy, w_Dma_Own, w_DMA_CS_Force;
     wire        w_WDT_IRQ, w_Sel_WDT;
     wire [31:0] w_WDT_Rdata;
     wire        w_MTIP, w_MSIP, w_MEIP;
@@ -226,7 +230,8 @@ module RV_SOC #(
         .o_M_Req(d_Req), .o_M_Addr(d_Addr), .o_M_Write(d_Write), .o_M_Wdata(d_Wdata), .o_M_BE(d_BE),
         .i_M_Gnt(d_Gnt), .i_M_Ready(w_Ready), .i_M_Err(w_Bus_Error), .i_M_Rdata(w_Rdata),
         .i_Flash_MISO(i_Flash_MISO), .o_Flash_SCK(w_Dma_SCK), .o_Flash_CS_N(w_Dma_CS_N), .o_Flash_MOSI(w_Dma_MOSI),
-        .i_Spi_Busy(w_SPI_Busy), .o_IRQ(w_DMA_IRQ)
+        .i_Spi_Busy(w_SPI_Busy), .i_Trig(i_GPIO_In[P_DMA_TRIG_PIN]), .o_CS_Force(w_DMA_CS_Force),
+        .o_IRQ(w_DMA_IRQ)
     );
 
     /* ---------- debug ---------- */
@@ -289,7 +294,7 @@ module RV_SOC #(
     );
 
     /* slot 4, RV_DMA; slot 5 empty; slot 6, RV_IRQ_CTRL, and slot 7, RV_WDT: 16 bytes each */
-    RV_IO_DECODE #(.P_SIZE4(13'd60), .P_SIZE5(13'd0), .P_SIZE6(13'd16), .P_SIZE7(13'd16)) u_iodec (
+    RV_IO_DECODE #(.P_SIZE4(13'd64), .P_SIZE5(13'd0), .P_SIZE6(13'd16), .P_SIZE7(13'd16)) u_iodec (
         .i_IO_Sel(w_IO_Sel), .i_Addr(w_Addr[15:0]),
         .i_Rdata0(w_GPIO_Rdata), .i_Rdata1(w_UART0_Rdata), .i_Rdata2(w_UART1_Rdata), .i_Rdata3(w_SPI_Rdata),
         .i_Rdata4(w_DMA_Rdata), .i_Rdata5(32'b0), .i_Rdata6(w_IRQ_Rdata), .i_Rdata7(w_WDT_Rdata),
@@ -331,7 +336,9 @@ module RV_SOC #(
         .o_Rdata(w_SPI_Rdata), .o_SCK(o_SPI_SCK), .o_MOSI(o_SPI_MOSI), .o_IRQ(w_SPI_IRQ), .o_Busy(w_SPI_Busy)
     );
 
-    assign o_GPIO_Out = w_GPIO_Out[15:0];
+    /* a DMA burst pulls its device's chip select low; software keeps the
+       pin an output, high when idle, as it does for any SPI chip select */
+    assign o_GPIO_Out = w_GPIO_Out[15:0] & ~({15'b0, w_DMA_CS_Force} << P_DMA_CS_PIN);
     assign o_GPIO_OE  = w_GPIO_OE[15:0];
 
 endmodule
