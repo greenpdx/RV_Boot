@@ -13,7 +13,7 @@ for t in tb/*_tb.v; do
     m=$(basename $t .v | sed 's/_tb$//')
     if [ $# -gt 0 ]; then case " $* " in *" $m "*) ;; *) continue ;; esac; fi
     case $m in
-        RV_HELLO|RV_TRAPS|RV_SYSTEM*) src="$ALL" ;;
+        RV_HELLO|RV_TRAPS|RV_JTAG_FLASH|RV_SYSTEM*) src="$ALL" ;;
         RV_DMA)         src="rtl/RV_DMA.v rtl/RV_DMA_CH.v rtl/RV_DMA_FLASH.v rtl/RV_CRC16_BYTE.v rtl/RV_SPI_FLASH.v" ;;
         RV_SPI_LOADER)  src="rtl/RV_SPI_LOADER.v rtl/RV_SPI_FLASH.v" ;;
         RVDB_DTM)       src="rtl/RVDB_JTAG_TAP.v rtl/RVDB_DTM.v" ;;

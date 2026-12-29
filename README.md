@@ -95,10 +95,40 @@ NOR flash from address 0.
 - **RV_TRAPS**: the whole board runs `firmware/traps.S`, which makes every
   exception and the timer interrupt happen and checks mcause, mepc and
   mtval for each.
+- **RV_JTAG_FLASH**: the whole board gets a new program written into its
+  SPI flash over the JTAG pins, with no code on the chip taking part
+  (see below), and boots it.
 - **Block benches**: ALU, multiplier, CRC unit, register file, decoder,
   execute and memory units (against reference models), bus, bus arbiter,
   IO decode, DMA, timer, interrupt controller, GPIO, UART, SPI, JTAG TAP
   and DTM.
+
+## Flashing over JTAG
+
+The chip needs no software update path: the debugger can rewrite the
+SPI flash by itself. The debug module is a bus master (RV_BUS_ARB:
+core, DMA or debugger), so over JTAG one can halt the core, stage an
+image in the data SRAM through the system bus, and drive the DMA's
+ERASE and FLASH_PG registers to write the flash — the DMA's CRC-16
+hardware then verifies both the program pass and a full read-back. The
+core sits parked on a spin stub the whole time (while it is halted the
+debugger owns the bus, so the DMA is let run with the core spinning
+harmlessly instead).
+
+`tools/openocd/jtag_flash.tcl` does this with OpenOCD (0.12+, any
+adapter), and `tb/RV_JTAG_FLASH_tb.v` is the same sequence proven
+against the RTL, bit by bit on the JTAG pins:
+
+```sh
+openocd -f interface/ftdi/<your adapter>.cfg -f tools/openocd/rv_boot.cfg \
+        -f tools/openocd/jtag_flash.tcl \
+        -c "rvb_flash firmware/hello_flash.hex" -c shutdown
+```
+
+JTAG is GPIO 12 to 15 while the i_Debug_En strap is high (RV_CHIP's
+header has the pin order). Only the reset pin re-runs the boot loader;
+`rvb_flash <image> run` also copies the first 2 KB into the code SRAM
+and issues ndmreset, so the new image runs with no reset pin at all.
 
 ## Layout flow
 
